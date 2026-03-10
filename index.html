@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Field Boundary Mapper</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+        }
+
+        #sidebar {
+            width: 280px;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            gap: 10px;
+        }
+
+        #sidebar h1 {
+            font-size: 16px;
+            color: #cdd6f4;
+        }
+
+        #sidebar p {
+            font-size: 13px;
+            color: #6c7086;
+            line-height: 1.5;
+        }
+
+        #sidebar input {
+            width: 100%;
+            padding: 8px;
+            background: #313244;
+            border: 1px solid #45475a;
+            border-radius: 4px;
+            color: #cdd6f4;
+        }
+
+        #download-btn {
+            width: 100%;
+            padding: 8px;
+            background: #a6e3a1;
+            color: #1e1e2e;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #download-btn:disabled {
+            background: #45475a;
+            color: #6c7086;
+            cursor: not-allowed;
+        }
+
+        #status {
+            font-size: 12px;
+            color: #89b4fa;
+            min-height: 18px;
+        }
+
+        #map { flex: 1; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h1>Field Boundary Mapper</h1>
+    <p>Use the draw tools on the map to create a field boundary, then download it as GeoJSON.</p>
+    <input type="text" id="field-name" placeholder="Field name (optional)" />
+    <button id="download-btn" disabled>Draw a boundary first</button>
+    <div id="status"></div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+
+<script>
+    const map = L.map('map').setView([20, 0], 3);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    const drawnItems = new L.FeatureGroup();
+    map.addLayer(drawnItems);
+
+    const drawControl = new L.Control.Draw({
+        edit: { featureGroup: drawnItems },
+        draw: {
+            polygon: { shapeOptions: { color: '#a6e3a1', weight: 2 } },
+            rectangle: { shapeOptions: { color: '#a6e3a1', weight: 2 } },
+            polyline: false,
+            circle: false,
+            circlemarker: false,
+            marker: false,
+        }
+    });
+    map.addControl(drawControl);
+
+    let currentGeoJSON = null;
+
+    map.on(L.Draw.Event.CREATED, function (e) {
+        drawnItems.clearLayers();
+        drawnItems.addLayer(e.layer);
+        currentGeoJSON = e.layer.toGeoJSON();
+        document.getElementById('download-btn').disabled = false;
+        document.getElementById('download-btn').textContent = 'Download GeoJSON';
+        document.getElementById('status').textContent = 'Boundary ready to download.';
+    });
+
+    document.getElementById('download-btn').addEventListener('click', function () {
+        if (!currentGeoJSON) return;
+
+        const name = document.getElementById('field-name').value.trim() || 'field';
+
+        currentGeoJSON.properties = { name };
+
+        const blob = new Blob(
+            [JSON.stringify(currentGeoJSON, null, 2)],
+            { type: 'application/geo+json' }
+        );
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name.replace(/\s+/g, '_') + '.geojson';
+        a.click();
+        URL.revokeObjectURL(url);
+
+        document.getElementById('status').textContent = 'Downloaded: ' + a.download;
+    });
+</script>
+
+</body>
+</html>
